@@ -16,14 +16,18 @@ public class VehiculeService implements IVehiculeService {
 
     private final VehiculeRepository vehiculeRepository;
     private final EquipementRepository equipementRepository;
+    private final VehiculeValidator vehiculeValidator;
 
-    public VehiculeService(VehiculeRepository vehiculeRepository, EquipementRepository equipementRepository) {
+    public VehiculeService(VehiculeRepository vehiculeRepository, EquipementRepository equipementRepository,
+                           VehiculeValidator vehiculeValidator) {
         this.vehiculeRepository = vehiculeRepository;
         this.equipementRepository = equipementRepository;
+        this.vehiculeValidator = vehiculeValidator;
     }
 
     @Override
     public Vehicule creer(Vehicule vehicule) {
+        vehiculeValidator.valider(vehicule);
         return vehiculeRepository.save(vehicule);
     }
 
@@ -58,11 +62,9 @@ public class VehiculeService implements IVehiculeService {
 
     @Override
     public Vehicule affecterEquipementVehicule(long idv, long ideq) {
-        Vehicule vehicule = vehiculeRepository.findById(idv).orElse(null);
-        Equipement equipement = equipementRepository.findById(ideq).orElse(null);
-
-        assert vehicule != null;
-        assert equipement != null;
+        Vehicule vehicule = obtenirParId(idv);
+        Equipement equipement = equipementRepository.findById(ideq)
+                .orElseThrow(() -> new EntityNotFoundException("Équipement introuvable avec l'identifiant " + ideq));
         vehicule.getEquipements().add(equipement);
         return vehiculeRepository.save(vehicule);
     }

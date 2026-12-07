@@ -12,7 +12,11 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import tn.esprit.spring.domain.Equipement;
+import jakarta.validation.Valid;
+import tn.esprit.spring.dto.EquipementDTO;
+import tn.esprit.spring.dto.EquipementRequest;
+import tn.esprit.spring.mapper.AutoLocRequestMapper;
+import tn.esprit.spring.mapper.AutoLocResponseMapper;
 import tn.esprit.spring.service.IEquipementService;
 
 import java.util.List;
@@ -23,33 +27,35 @@ import java.util.List;
 public class EquipementController {
 
     private final IEquipementService equipementService;
+    private final AutoLocRequestMapper requestMapper;
 
-    public EquipementController(IEquipementService equipementService) {
+    public EquipementController(IEquipementService equipementService, AutoLocRequestMapper requestMapper) {
         this.equipementService = equipementService;
+        this.requestMapper = requestMapper;
     }
 
     @PostMapping
     @Operation(summary = "Créer un équipement")
-    public ResponseEntity<Equipement> creer(@RequestBody Equipement equipement) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(equipementService.creer(equipement));
+    public ResponseEntity<EquipementDTO> creer(@Valid @RequestBody EquipementRequest equipement) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(AutoLocResponseMapper.toDto(equipementService.creer(requestMapper.toEntity(equipement))));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Chercher un équipement par identifiant")
-    public Equipement obtenirParId(@PathVariable long id) {
-        return equipementService.obtenirParId(id);
+    public EquipementDTO obtenirParId(@PathVariable long id) {
+        return AutoLocResponseMapper.toDto(equipementService.obtenirParId(id));
     }
 
     @GetMapping("/listall")
     @Operation(summary = "Lister les équipements")
-    public List<Equipement> listerTous() {
-        return equipementService.listerTous();
+    public List<EquipementDTO> listerTous() {
+        return equipementService.listerTous().stream().map(AutoLocResponseMapper::toDto).toList();
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Modifier un équipement")
-    public ResponseEntity<Equipement> modifier(@PathVariable long id, @RequestBody Equipement equipement) {
-        return ResponseEntity.ok(equipementService.modifier(id, equipement));
+    public ResponseEntity<EquipementDTO> modifier(@PathVariable long id, @Valid @RequestBody EquipementRequest equipement) {
+        return ResponseEntity.ok(AutoLocResponseMapper.toDto(equipementService.modifier(id, requestMapper.toEntity(equipement))));
     }
 
     @DeleteMapping("/{id}")

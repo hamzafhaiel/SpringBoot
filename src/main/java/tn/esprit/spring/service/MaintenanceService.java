@@ -53,11 +53,9 @@ public class MaintenanceService implements IMaintenanceService {
 
     @Override
     public Maintenance affecterMaintenanceVehicule(long idm, long idV) {
-        Maintenance maintenance = maintenanceRepository.findById(idm).orElse(null);
-        Vehicule vehicule = vehiculeRepository.findById(idV).orElse(null);
-
-        assert maintenance != null;
-        assert vehicule != null;
+        Maintenance maintenance = obtenirParId(idm);
+        Vehicule vehicule = vehiculeRepository.findById(idV)
+                .orElseThrow(() -> new EntityNotFoundException("Véhicule introuvable avec l'identifiant " + idV));
         maintenance.setVehicule(vehicule);
         return maintenanceRepository.save(maintenance);
     }

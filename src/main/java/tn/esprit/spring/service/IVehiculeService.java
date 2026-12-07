@@ -6,9 +6,8 @@ import tn.esprit.spring.domain.StatutVehicule;
 import java.math.BigDecimal;
 import java.util.List;
 
-public interface IVehiculeService {
+public interface IVehiculeService extends IConsultationVehicule {
     Vehicule creer(Vehicule vehicule);
-    Vehicule obtenirParId(long id);
     List<Vehicule> listerTous();
     Vehicule modifier(long id, Vehicule vehicule);
     void supprimer(long id);

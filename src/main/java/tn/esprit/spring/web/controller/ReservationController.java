@@ -13,7 +13,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.ResponseStatus;
-import tn.esprit.spring.domain.Reservation;
+import jakarta.validation.Valid;
+import tn.esprit.spring.dto.ReservationDTO;
+import tn.esprit.spring.dto.ReservationRequest;
+import tn.esprit.spring.mapper.AutoLocRequestMapper;
+import tn.esprit.spring.mapper.AutoLocResponseMapper;
 import tn.esprit.spring.service.IReservationService;
 
 import java.util.List;
@@ -24,40 +28,42 @@ import java.util.List;
 public class ReservationController {
 
     private final IReservationService reservationService;
+    private final AutoLocRequestMapper requestMapper;
 
-    public ReservationController(IReservationService reservationService) {
+    public ReservationController(IReservationService reservationService, AutoLocRequestMapper requestMapper) {
         this.reservationService = reservationService;
+        this.requestMapper = requestMapper;
     }
 
     @PostMapping
     @Operation(summary = "Créer une réservation")
-    public ResponseEntity<Reservation> creer(@RequestBody Reservation reservation) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(reservationService.creer(reservation));
+    public ResponseEntity<ReservationDTO> creer(@Valid @RequestBody ReservationRequest reservation) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(AutoLocResponseMapper.toDto(reservationService.creer(requestMapper.toEntity(reservation))));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Chercher une réservation par identifiant")
-    public Reservation obtenirParId(@PathVariable long id) {
-        return reservationService.obtenirParId(id);
+    public ReservationDTO obtenirParId(@PathVariable long id) {
+        return AutoLocResponseMapper.toDto(reservationService.obtenirParId(id));
     }
 
     @PostMapping({"/ajouterreservationcontrat", "/ajouterReservationContrat"})
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Créer une réservation avec son contrat")
-    public Reservation ajouterReservationContrat(@RequestBody Reservation r) {
-        return reservationService.ajouterReservationContrat(r);
+    public ReservationDTO ajouterReservationContrat(@Valid @RequestBody ReservationRequest r) {
+        return AutoLocResponseMapper.toDto(reservationService.ajouterReservationContrat(requestMapper.toEntity(r)));
     }
 
     @GetMapping("/listall")
     @Operation(summary = "Lister les réservations")
-    public List<Reservation> listerTous() {
-        return reservationService.listerTous();
+    public List<ReservationDTO> listerTous() {
+        return reservationService.listerTous().stream().map(AutoLocResponseMapper::toDto).toList();
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Modifier une réservation")
-    public ResponseEntity<Reservation> modifier(@PathVariable long id, @RequestBody Reservation reservation) {
-        return ResponseEntity.ok(reservationService.modifier(id, reservation));
+    public ResponseEntity<ReservationDTO> modifier(@PathVariable long id, @Valid @RequestBody ReservationRequest reservation) {
+        return ResponseEntity.ok(AutoLocResponseMapper.toDto(reservationService.modifier(id, requestMapper.toEntity(reservation))));
     }
 
     @DeleteMapping("/{id}")

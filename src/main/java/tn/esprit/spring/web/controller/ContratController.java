@@ -12,7 +12,11 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import tn.esprit.spring.domain.Contrat;
+import jakarta.validation.Valid;
+import tn.esprit.spring.dto.ContratDTO;
+import tn.esprit.spring.dto.ContratRequest;
+import tn.esprit.spring.mapper.AutoLocRequestMapper;
+import tn.esprit.spring.mapper.AutoLocResponseMapper;
 import tn.esprit.spring.service.IContratService;
 
 import java.util.List;
@@ -23,33 +27,35 @@ import java.util.List;
 public class ContratController {
 
     private final IContratService contratService;
+    private final AutoLocRequestMapper requestMapper;
 
-    public ContratController(IContratService contratService) {
+    public ContratController(IContratService contratService, AutoLocRequestMapper requestMapper) {
         this.contratService = contratService;
+        this.requestMapper = requestMapper;
     }
 
     @PostMapping
     @Operation(summary = "Créer un contrat")
-    public ResponseEntity<Contrat> creer(@RequestBody Contrat contrat) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(contratService.creer(contrat));
+    public ResponseEntity<ContratDTO> creer(@Valid @RequestBody ContratRequest contrat) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(AutoLocResponseMapper.toDto(contratService.creer(requestMapper.toEntity(contrat))));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Chercher un contrat par identifiant")
-    public Contrat obtenirParId(@PathVariable long id) {
-        return contratService.obtenirParId(id);
+    public ContratDTO obtenirParId(@PathVariable long id) {
+        return AutoLocResponseMapper.toDto(contratService.obtenirParId(id));
     }
 
     @GetMapping("/listall")
     @Operation(summary = "Lister les contrats")
-    public List<Contrat> listerTous() {
-        return contratService.listerTous();
+    public List<ContratDTO> listerTous() {
+        return contratService.listerTous().stream().map(AutoLocResponseMapper::toDto).toList();
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Modifier un contrat")
-    public ResponseEntity<Contrat> modifier(@PathVariable long id, @RequestBody Contrat contrat) {
-        return ResponseEntity.ok(contratService.modifier(id, contrat));
+    public ResponseEntity<ContratDTO> modifier(@PathVariable long id, @Valid @RequestBody ContratRequest contrat) {
+        return ResponseEntity.ok(AutoLocResponseMapper.toDto(contratService.modifier(id, requestMapper.toEntity(contrat))));
     }
 
     @DeleteMapping("/{id}")

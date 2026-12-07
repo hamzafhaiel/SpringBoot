@@ -12,7 +12,11 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import tn.esprit.spring.domain.Agence;
+import jakarta.validation.Valid;
+import tn.esprit.spring.dto.AgenceDTO;
+import tn.esprit.spring.dto.AgenceRequest;
+import tn.esprit.spring.mapper.AutoLocRequestMapper;
+import tn.esprit.spring.mapper.AutoLocResponseMapper;
 import tn.esprit.spring.service.IAgenceService;
 
 import java.util.List;
@@ -23,33 +27,35 @@ import java.util.List;
 public class AgenceController {
 
     private final IAgenceService agenceService;
+    private final AutoLocRequestMapper requestMapper;
 
-    public AgenceController(IAgenceService agenceService) {
+    public AgenceController(IAgenceService agenceService, AutoLocRequestMapper requestMapper) {
         this.agenceService = agenceService;
+        this.requestMapper = requestMapper;
     }
 
     @PostMapping
     @Operation(summary = "Créer une agence")
-    public ResponseEntity<Agence> creer(@RequestBody Agence agence) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(agenceService.creer(agence));
+    public ResponseEntity<AgenceDTO> creer(@Valid @RequestBody AgenceRequest agence) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(AutoLocResponseMapper.toDto(agenceService.creer(requestMapper.toEntity(agence))));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Chercher une agence par identifiant")
-    public Agence obtenirParId(@PathVariable long id) {
-        return agenceService.obtenirParId(id);
+    public AgenceDTO obtenirParId(@PathVariable long id) {
+        return AutoLocResponseMapper.toDto(agenceService.obtenirParId(id));
     }
 
     @GetMapping("/listall")
     @Operation(summary = "Lister les agences")
-    public List<Agence> listerTous() {
-        return agenceService.listerTous();
+    public List<AgenceDTO> listerTous() {
+        return agenceService.listerTous().stream().map(AutoLocResponseMapper::toDto).toList();
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Modifier une agence")
-    public ResponseEntity<Agence> modifier(@PathVariable long id, @RequestBody Agence agence) {
-        return ResponseEntity.ok(agenceService.modifier(id, agence));
+    public ResponseEntity<AgenceDTO> modifier(@PathVariable long id, @Valid @RequestBody AgenceRequest agence) {
+        return ResponseEntity.ok(AutoLocResponseMapper.toDto(agenceService.modifier(id, requestMapper.toEntity(agence))));
     }
 
     @DeleteMapping("/{id}")

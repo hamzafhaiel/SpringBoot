@@ -1,111 +1,142 @@
-# AutoLoc — Vehicle Rental Management
+<div align="center">
 
-AutoLoc is a Java and Spring Boot application for managing the core information of a vehicle-rental company. It is developed in stages as part of course workshops.
+<!-- <img src="docs/autoloc-banner.png" alt="AutoLoc banner"> -->
+<h1>AutoLoc</h1>
+<p>A Spring Boot REST API for managing a vehicle rental agency.</p>
 
-## Project overview
+![Java 17](https://img.shields.io/badge/Java-17-ED8B00?style=flat-square)
+![Spring Boot 4.1.1](https://img.shields.io/badge/Spring%20Boot-4.1.1-6DB33F?style=flat-square)
+![Maven](https://img.shields.io/badge/Build-Maven-C71A36?style=flat-square)
+![Last commit](https://img.shields.io/github/last-commit/hamzafhaiel/SpringBoot?style=flat-square)
 
-The project models the main concepts of a rental agency:
+[Features](#features) · [Architecture](#architecture) · [Quickstart](#quickstart) · [Configuration](#configuration) · [API examples](#api-examples) · [Project structure](#project-structure)
 
-- **Agency and employees**: agency information and employee roles (`AGENT`, `MANAGER`).
-- **Vehicles**: registration number, make, model, category, daily rate, and status.
-- **Customers and reservations**: customer details, driving-licence information, reservation dates, and status.
-- **Contracts and payments**: contract details and totals, payment dates, amounts, and methods.
-- **Maintenance and equipment**: vehicle maintenance records and equipment labels.
+</div>
 
-The domain package contains entities for `Agence`, `Client`, `Contrat`, `Employe`, `Equipement`, `Maintenance`, `Paiement`, `Reservation`, and `Vehicule`. Enums represent vehicle categories and statuses, reservation status, employee roles, and payment methods.
+## Overview
 
-## Technologies
+AutoLoc manages agencies, employees, vehicles, customers, reservations, contracts, payments, equipment, and maintenance. OpenAPI describes the API, and Swagger UI lets you try the routes from a browser.
 
-- Java 17
-- Spring Boot 4.1.1
-- Maven and Maven Wrapper
-- Spring Web
-- Spring Data JPA and Hibernate
-- SpringDoc OpenAPI and Swagger UI
-- MySQL Connector/J
-- Lombok
-- Jakarta Bean Validation
-- Spring Boot DevTools
+> [!NOTE]
+> [TODO: Add a Swagger screenshot showing the customer reservation search.]
 
-## Current implementation
+## Features
 
-- `AutoLocationHamzaFhaielApplication` is the Spring Boot entry point.
-- Each domain entity has a Spring Data repository, a service interface, a concrete service implementation, and a REST controller with CRUD operations.
-- Controllers depend on service interfaces; implementations contain the business logic.
-- Interfaces and service classes share the `service` package. For example, `ClientService implements IClientService`; its methods use `@Override` to identify interface implementations. Spring injects the `@Service` implementation into the controller through its constructor.
-- An employee can be assigned to an agency through a JPA many-to-one association.
-- Vehicles can be assigned equipment, and maintenance records can be assigned to vehicles through JPA associations.
-- Clients are saved first, then each reservation is linked to the client and saved in a loop. Reservations cascade all JPA operations to their contract, including deletion. Each contract can reference several existing payments.
-- Controllers follow the request flow: controller → service → repository → database.
-- SpringDoc generates the OpenAPI description and Swagger UI from the REST controllers. `@Tag` and `@Operation` annotations describe API groups and operations.
-- The project exposes REST APIs; it does not include browser pages.
+| Area | What the API does |
+| --- | --- |
+| Rental operations | Manage the nine entities, create a client with reservations, and create a reservation with its contract. |
+| Fleet and agencies | Assign equipment and maintenance to vehicles, assign employees to agencies, and filter or sort vehicles with Spring Data queries. |
+| Customer search | Find clients by name and vehicle category. A JPQL projection joins clients, reservations, and vehicles, then groups matching reservations under each client. |
+| Pricing | Calculate standard, weekend (−10%), long rental (−20%), and corporate (−15%) rates using the Strategy pattern. |
+| Validation and DTOs | Validate request DTOs and return field errors as HTTP 400. Employee creation demonstrates manual mapping and MapStruct. |
+| Scheduled tasks and logs | At midnight in Tunis, finish expired confirmed reservations and release eligible vehicles. Spring AOP logs service calls and measures execution time. |
 
-## Requirements
+## Architecture
 
-- JDK 17
-- IntelliJ IDEA with Maven support, or a terminal
-- A running MySQL or MariaDB database server
+~~~mermaid
+flowchart TD
+    HTTP[Swagger UI or API client] --> REST[REST controllers]
+    REST --> DTO[DTO validation and mapping]
+    DTO --> SVC[Services]
+    SVC --> REPO[Spring Data repositories]
+    REPO --> DB[(MySQL or MariaDB)]
+    JOB[Reservation scheduler] --> SVC
+    AOP[Logging and performance aspects] -.-> SVC
+~~~
 
-## Database and persistence
+- Controllers use request and response DTOs. Services apply business rules, and repositories handle database access.
+- The customer search selects only the needed fields in JPQL. The service groups the rows by client ID to keep each client's reservations together.
+- The scheduler keeps reservation history. A rented vehicle becomes available only when it has no other active reservation.
 
-The project is configured to use a MySQL database named `autoloc_db`. Database credentials can be supplied through the `DB_USERNAME` and `DB_PASSWORD` environment variables. The JDBC configuration can create the database if it does not exist, depending on the permissions of the configured database user. An optional SQL script is available at `sql/autoloc_db.sql`.
+| Stack | Components |
+| --- | --- |
+| Language and build | Java 17, Maven |
+| API | Spring Web, SpringDoc OpenAPI, Swagger UI |
+| Persistence | Spring Data JPA, Hibernate, MySQL Connector/J |
+| Validation and mapping | Jakarta Bean Validation, Lombok, MapStruct |
 
-Hibernate is configured with `spring.jpa.hibernate.ddl-auto=update`, so it creates or updates tables from the mapped entities when the application starts. This is intended for development and learning.
+## Quickstart
 
-## Run the application
+1. Install **JDK 17** and start a **MySQL or MariaDB** server.
+2. Open the project as a Maven project in IntelliJ IDEA and run [the Spring Boot application class](src/main/java/tn/esprit/spring/AutoLocationHamzaFhaielApplication.java). From a terminal with Maven installed, run:
 
-1. Start the MySQL or MariaDB database server.
-2. Open the project in IntelliJ IDEA and load `pom.xml` as a Maven project.
-3. Run `tn.esprit.spring.AutoLocationHamzaFhaielApplication` from IntelliJ IDEA.
+   ~~~bash
+   mvn spring-boot:run
+   ~~~
 
-Alternatively, run the Maven Wrapper from the project root:
+3. Open the application's Swagger path **/swagger-ui/index.html**. The OpenAPI document is at **/v3/api-docs**. If you configured a servlet context path, prepend it to both paths.
 
-```bash
-./mvnw spring-boot:run
-```
+> [!TIP]
+> Start with **GET /vehicules/listall** to see which vehicle IDs and categories are available. The customer search needs a reservation associated with both a client and a vehicle.
 
-On Windows PowerShell:
+## Configuration
 
-```powershell
-.\mvnw.cmd spring-boot:run
-```
+The default database is **autoloc_db**. Connection settings are defined in [application.properties](src/main/resources/application.properties). Hibernate uses **ddl-auto=update** for local development. JDBC can create the database if the configured account has permission. An [optional SQL script](sql/autoloc_db.sql) is also available.
 
-## API documentation
-
-After starting the application, open Swagger UI at `/swagger-ui/index.html` and the generated OpenAPI document at `/v3/api-docs`. If a servlet context path is configured, prepend it to either path. Swagger UI lists the CRUD operations for the project entities and lets you send requests to them.
-
-Additional operations are available through these routes:
-
-| Method | Path | Operation |
+| Environment variable | Required | Purpose |
 | --- | --- | --- |
-| POST | `/clients/ajouterreservationclient` | Create a client with a `reservations` array in the JSON body. |
-| POST | `/reservations/ajouterreservationcontrat` | Create a reservation with a nested `contrat` object. |
-| PUT | `/employes/affecterAgence/{idAgence}/{idEmploye}` | Assign an existing employee to an existing agency. |
-| PUT | `/vehicules/affecterEquipement/{idv}/{ideq}` | Add existing equipment to an existing vehicle. |
-| PUT | `/maintenances/affecterMaintenanceVehicule/{idm}/{idV}` | Assign an existing maintenance record to an existing vehicle. |
+| **DB_USERNAME** | If the local default differs | Database account used by JDBC. |
+| **DB_PASSWORD** | If the database account requires it | Password for the database account. |
 
-Omit generated IDs when creating new objects. Assignment routes use existing IDs and require no request body. The two additional POST routes also accept their original camel-case paths (`ajouterReservationClient` and `ajouterReservationContrat`).
+## API examples
 
-## Verification
+| Method | Route | What to send |
+| --- | --- | --- |
+| GET | **/clients/recherche/reservations-vehicules** | **nom**, **prenom**, and **cv**, for example **cv=CITADINE**. |
+| GET | **/vehicules/{id}/tarif** | **type=ENTREPRISE** and **jours=3**, with an existing vehicle ID. |
+| POST | **/employes** or **/employes/mapstruct** | **nom**, **prenom**, and **role** (**AGENT** or **MANAGER**). |
+| POST | **/clients/ajouterreservationclient** | Client details and a **reservations** array. To link a vehicle, include **vehicule: { "idVehicule": 1 }** in a reservation and use an existing ID. |
+| POST | **/reservations/ajouterreservationcontrat** | Reservation details and a nested **contrat** object. |
 
-Run `./mvnw verify`, or `.\mvnw.cmd verify` in Windows PowerShell. The integration test uses a temporary H2 database to check Swagger, CRUD operations, associations, and contract deletion through the reservation cascade. It does not use the application’s MySQL database.
+<details>
+<summary><b>Example customer search</b></summary>
+
+~~~http
+GET /clients/recherche/reservations-vehicules?nom=Ali&prenom=Sami&cv=CITADINE
+~~~
+
+The result is a list of matching clients. Each client has a **reservations** array containing the reservations for the chosen vehicle category. A search with no match returns **[]**.
+
+</details>
+
+<details>
+<summary><b>Assignment routes</b></summary>
+
+Use **PUT** with the IDs in the path:
+
+- **/employes/affecterAgence/{idAgence}/{idEmploye}**
+- **/vehicules/affecterEquipement/{idv}/{ideq}**
+- **/maintenances/affecterMaintenanceVehicule/{idm}/{idV}**
+
+</details>
 
 ## Project structure
 
-```text
+<details>
+<summary><b>View the directory tree</b></summary>
+
+~~~text
 src/main/java/tn/esprit/spring/
-├── AutoLocationHamzaFhaielApplication.java  # Spring Boot entry point
-├── domain/                                  # JPA entities and enums
-├── repository/                              # Spring Data repositories
-├── service/                                 # Service interfaces and their @Service implementations
-└── web/controller/                          # REST controllers and API error handling
-src/main/resources/
-├── application.properties                  # Application and database settings
-└── application-dev.properties               # Development profile settings
-sql/
-└── autoloc_db.sql                           # Optional database creation script
-```
+├── config/           Logging and performance aspects
+├── domain/           JPA entities and enums
+├── dto/              Request, response, and projection DTOs
+├── mapper/           Manual and MapStruct mapping
+├── repository/       Spring Data repositories and JPQL
+├── scheduler/        Reservation expiration job
+├── service/          Business rules and pricing strategies
+└── web/controller/  REST endpoints and error handling
+src/main/resources/   Application configuration
+src/test/             API integration tests
+docs/                 Course workshop notes
+sql/                  Optional database setup script
+~~~
 
-## Current scope
+</details>
 
-The REST endpoints manage the entities and their fields. Employee-to-agency, vehicle-to-equipment, maintenance-to-vehicle, client-to-reservations, reservation-to-contract, and contract-to-payments associations are implemented. Other entity relationships can be added as they are introduced in the course.
+Run **mvn verify** to build and run the integration tests. They use an in-memory H2 database. See the [GoF and SOLID workshop notes](docs/atelier-gof-solid.md) for the reasoning behind the validation and pricing design.
+
+<div align="center">
+
+[Back to top](#autoloc)
+
+</div>

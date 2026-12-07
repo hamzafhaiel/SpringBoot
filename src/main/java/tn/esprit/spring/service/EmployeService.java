@@ -53,10 +53,9 @@ public class EmployeService implements IEmployeService {
 
     @Override
     public Employe affecterAgenceEmploye(long idAgence, long idEmploye) {
-        Employe employe = employeRepository.findById(idEmploye).orElse(null);
-        Agence agence = agenceRepository.findById(idAgence).orElse(null);
-
-        assert employe != null;
+        Employe employe = obtenirParId(idEmploye);
+        Agence agence = agenceRepository.findById(idAgence)
+                .orElseThrow(() -> new EntityNotFoundException("Agence introuvable avec l'identifiant " + idAgence));
         employe.setAgence(agence);
         return employeRepository.save(employe);
     }

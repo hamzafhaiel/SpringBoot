@@ -44,4 +44,8 @@ public class Reservation {
     @JoinColumn(name = "id_client")
     @JsonIgnore
     private Client client;
+
+    @ManyToOne
+    @JoinColumn(name = "id_vehicule")
+    private Vehicule vehicule;
 }

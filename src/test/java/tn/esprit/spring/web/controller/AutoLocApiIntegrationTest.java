@@ -114,9 +114,11 @@ class AutoLocApiIntegrationTest {
         HttpResponse<String> created = send("POST", "/employes",
                 "{\"nom\":\"Hamza\",\"prenom\":\"Fhaiel\",\"role\":\"AGENT\"}");
         assertThat(created.statusCode()).isEqualTo(201);
-        Matcher idMatcher = Pattern.compile("\"idEmploye\"\\s*:\\s*(\\d+)").matcher(created.body());
-        assertThat(idMatcher.find()).isTrue();
-        String id = idMatcher.group(1);
+        assertThat(created.body()).contains("\"nom\":\"Hamza\"", "\"prenom\":\"Fhaiel\"", "\"role\":\"AGENT\"")
+                .doesNotContain("\"idEmploye\"", "\"agence\"");
+        String location = URI.create(created.headers().firstValue("Location").orElseThrow()).getPath();
+        assertThat(location).matches("/employes/\\d+");
+        String id = location.substring("/employes/".length());
 
         HttpResponse<String> createdAgence = send("POST", "/agences",
                 "{\"nom\":\"Agence test\",\"ville\":\"Tunis\",\"adresse\":\"Centre\",\"telephone\":\"71000000\"}");
@@ -172,6 +174,29 @@ class AutoLocApiIntegrationTest {
 
         HttpResponse<String> missing = send("GET", "/employes/" + id, null);
         assertThat(missing.statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void employePayloadValidationAppliesToManualMappingMapStructAndUpdate() throws Exception {
+        String invalid = """
+                {"nom":"   ","prenom":"","role":null}
+                """;
+
+        for (String path : new String[]{"/employes", "/employes/mapstruct"}) {
+            verifierErreursEmploye(send("POST", path, invalid));
+        }
+        verifierErreursEmploye(send("PUT", "/employes/1", invalid));
+
+        HttpResponse<String> agenceInvalide = send("POST", "/employes/mapstruct", """
+                {"nom":"Ben Ali","prenom":"Sami","role":"AGENT","agence":{"idAgence":0}}
+                """);
+        assertThat(agenceInvalide.statusCode()).isEqualTo(400);
+        assertThat(agenceInvalide.body()).contains("\"agence.idAgence\"");
+    }
+
+    private void verifierErreursEmploye(HttpResponse<String> response) {
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("\"nom\"", "\"prenom\"", "\"role\"");
     }
 
     private HttpResponse<String> send(String method, String path, String body) throws Exception {
